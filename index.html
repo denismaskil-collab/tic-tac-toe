@@ -48,8 +48,10 @@ display:flex;align-items:center;justify-content:center;cursor:pointer;transition
 .player input{width:100%;margin-top:6px;background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--text);text-align:center;font-size:16px;padding:4px;outline:none;font-family:inherit;user-select:text;-webkit-user-select:text}
 .player input:focus{border-bottom-color:currentColor}
 .score{font-size:42px;font-weight:800;margin-top:4px;color:var(--text)}
-.status{text-align:center;font-size:clamp(18px,3vmin,24px);font-weight:700;min-height:1.4em}
-.status small{display:block;color:var(--muted);font-weight:500;font-size:14px;margin-top:2px}
+.status{text-align:center;font-size:clamp(18px,3vmin,24px);font-weight:700;height:4.4rem;display:flex;flex-direction:column;justify-content:center;overflow:hidden;line-height:1.3}
+.status small{display:block;color:var(--muted);font-weight:500;font-size:14px;margin-top:2px;min-height:1.2em}
+.ver{text-align:center;color:var(--muted);font-size:12px;opacity:.6}
+#snd{grid-column:1/-1;min-height:48px;padding:12px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 button.btn{font:inherit;font-weight:700;font-size:16px;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--glass);color:var(--text);cursor:pointer;transition:.15s;min-height:54px}
 button.btn:active{transform:scale(.96)}
@@ -80,7 +82,9 @@ button.btn.primary{background:linear-gradient(135deg,var(--x),#7209b7);border:0}
     <div class="btns">
       <button class="btn primary" id="next">Новый раунд</button>
       <button class="btn" id="reset">Сбросить счёт</button>
+      <button class="btn" id="snd">🔊 Звук: вкл</button>
     </div>
+  <div class="ver">v1.1.0</div>
   </section>
 </main>
 <script>
@@ -90,7 +94,7 @@ const SVG={X:'<svg viewBox="0 0 100 100"><path pathLength="1" d="M20 20L80 80"/>
 O:'<svg viewBox="0 0 100 100"><circle pathLength="1" cx="50" cy="50" r="30"/></svg>'};
 const $=id=>document.getElementById(id);
 const boardEl=$('board'),statusEl=$('status');
-let st=JSON.parse(localStorage.getItem('ttt')||'null')||{X:0,O:0,D:0,nX:'Игрок 1',nO:'Игрок 2',starter:'X',mode:'pvp',diff:'medium'};
+let st=JSON.parse(localStorage.getItem('ttt')||'null')||{X:0,O:0,D:0,nX:'Игрок 1',nO:'Игрок 2',starter:'X',mode:'pvp',diff:'medium',sound:true};
 let board,turn,over,thinking=false,timer=null;
 const name=p=>($('n'+p).value.trim()||(p==='X'?'Игрок 1':(st.mode==='bot'?'Бот':'Игрок 2')));
 const save=()=>{st.nX=$('nX').value;st.nO=$('nO').value;localStorage.setItem('ttt',JSON.stringify(st))};
@@ -100,7 +104,7 @@ function render(){
  $('sX').textContent=st.X;$('sO').textContent=st.O;$('sD').textContent=st.D;
  $('pX').classList.toggle('active',!over&&turn==='X');$('pO').classList.toggle('active',!over&&turn==='O');
 }
-function setStatus(t,s){statusEl.innerHTML=t+(s?'<small>'+s+'</small>':'')}
+function setStatus(t,s){statusEl.innerHTML='<span>'+t+'</span><small>'+(s||'&nbsp;')+'</small>'}
 function newRound(){
  clearTimeout(timer);thinking=false;
  board=Array(9).fill(null);over=false;turn=st.starter;st.starter=st.starter==='X'?'O':'X';
@@ -111,14 +115,37 @@ function move(i){
  if(over||board[i])return;
  board[i]=turn;const c=cells[i];c.classList.add('filled',turn.toLowerCase());c.innerHTML=SVG[turn];
  if(navigator.vibrate)navigator.vibrate(15);
+ sfx(turn);
  const w=LINES.find(l=>l.every(k=>board[k]===turn));
  if(w){over=true;st[turn]++;w.forEach(k=>cells[k].classList.add('win'));cells.forEach(x=>x.disabled=true);
-  setStatus('🏆 Победил '+name(turn)+'!','Жми «Новый раунд»');if(navigator.vibrate)navigator.vibrate([40,40,80])}
- else if(board.every(Boolean)){over=true;st.D++;setStatus('🤝 Ничья','Бывает, го ещё раз')}
+  sfx('win');setStatus('🏆 Победил '+name(turn)+'!','Жми «Новый раунд»');if(navigator.vibrate)navigator.vibrate([40,40,80])}
+ else if(board.every(Boolean)){over=true;st.D++;sfx('draw');setStatus('🤝 Ничья','Бывает, го ещё раз')}
  else{turn=turn==='X'?'O':'X';setStatus('Ходит: '+name(turn),turn==='X'?'✕':'◯')}
  render();save();botTurn();
 }
 
+
+let AC=null;
+function tone(f,t0,dur,vol,type){
+ const o=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();
+ lp.type='lowpass';lp.frequency.value=1800;o.type=type||'sine';o.frequency.value=f;
+ const t=AC.currentTime+t0;
+ g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(lp);lp.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+0.05);
+}
+function sfx(k){
+ if(!st.sound)return;
+ try{
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==='suspended')AC.resume();
+  if(k==='X'){tone(392,0,.16,.12);tone(588,.0,.12,.04)}
+  else if(k==='O'){tone(294,0,.2,.12);tone(440,0,.14,.04)}
+  else if(k==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,.2+i*.14,.5,.09))}
+  else if(k==='draw'){tone(330,.15,.35,.08);tone(262,.4,.5,.08)}
+ }catch(e){}
+}
+function applySound(){$('snd').textContent=st.sound?'🔊 Звук: вкл':'🔇 Звук: выкл'}
+$('snd').onclick=()=>{st.sound=!st.sound;applySound();save();sfx('X')};
 const winner=(b,p)=>LINES.some(l=>l.every(k=>b[k]===p));
 const empties=b=>b.map((v,i)=>v?null:i).filter(v=>v!==null);
 function minimax(b,p,depth){
@@ -158,7 +185,7 @@ $('next').onclick=newRound;
 $('reset').onclick=()=>{if(confirm('Сбросить счёт?')){st.X=st.O=st.D=0;st.starter='X';newRound()}};
 ['nX','nO'].forEach(id=>$(id).addEventListener('input',()=>{save();if(!over)setStatus('Ходит: '+name(turn),turn==='X'?'✕':'◯')}));
 $('nX').value=st.nX;$('nO').value=st.nO;
-applyMode();newRound();
+applySound();applyMode();newRound();
 })();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
