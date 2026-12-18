@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1226">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="XO">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Крестики-нолики · 2 игрока</title>
+<style>
+:root{--bg1:#0f1226;--bg2:#1b1f4a;--glass:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--x:#4cc9f0;--o:#f72585;--text:#eef0ff;--muted:#9aa0c7;--win:#ffd166}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
+background:radial-gradient(900px 600px at 15% 10%,#3a1c71 0%,transparent 60%),radial-gradient(900px 600px at 85% 90%,#0b6e99 0%,transparent 60%),linear-gradient(135deg,var(--bg1),var(--bg2));
+display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);overflow:hidden;touch-action:manipulation}
+.app{width:min(100%,980px);display:grid;gap:clamp(12px,2.5vmin,28px);grid-template-columns:1fr;justify-items:center}
+@media (orientation:landscape) and (min-width:700px){.app{grid-template-columns:1fr minmax(260px,340px);align-items:center}}
+.board-wrap{width:min(92vw,72vh,620px);aspect-ratio:1;position:relative}
+@media (orientation:landscape){.board-wrap{width:min(62vw,86vh,620px)}}
+.board{width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,2vmin,16px)}
+.cell{border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:clamp(14px,3vmin,26px);
+display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .2s,box-shadow .3s;padding:0;color:inherit;position:relative}
+.cell:active{transform:scale(.95)}
+.cell:hover:not(.filled):not(:disabled){background:rgba(255,255,255,.12)}
+.cell svg{width:62%;height:62%;overflow:visible}
+.cell svg path,.cell svg circle{fill:none;stroke-width:12;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0;animation:draw .35s ease-out both}
+.cell.x svg *{stroke:var(--x);filter:drop-shadow(0 0 8px var(--x))}
+.cell.o svg *{stroke:var(--o);filter:drop-shadow(0 0 8px var(--o))}
+.cell.hint:not(.filled)::after{content:attr(data-hint);position:absolute;font-size:clamp(28px,8vmin,64px);opacity:.12;font-weight:800}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.cell.win{background:rgba(255,209,102,.16);border-color:var(--win);box-shadow:0 0 28px rgba(255,209,102,.45);animation:pulse .9s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.04)}}
+.cell:disabled{cursor:default}
+.panel{width:100%;display:flex;flex-direction:column;gap:14px}
+@media (orientation:landscape) and (min-width:700px){.panel{max-width:340px}}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:14px 16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.player{padding:12px;border-radius:20px;border:2px solid transparent;background:var(--glass);transition:.25s;text-align:center}
+.player.active{border-color:currentColor;box-shadow:0 0 24px -4px currentColor;transform:translateY(-2px)}
+.player.px{color:var(--x)}.player.po{color:var(--o)}
+.player .mark{font-size:26px;font-weight:900;line-height:1}
+.player input{width:100%;margin-top:6px;background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--text);text-align:center;font-size:16px;padding:4px;outline:none;font-family:inherit;user-select:text;-webkit-user-select:text}
+.player input:focus{border-bottom-color:currentColor}
+.score{font-size:42px;font-weight:800;margin-top:4px;color:var(--text)}
+.status{text-align:center;font-size:clamp(18px,3vmin,24px);font-weight:700;min-height:1.4em}
+.status small{display:block;color:var(--muted);font-weight:500;font-size:14px;margin-top:2px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button.btn{font:inherit;font-weight:700;font-size:16px;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--glass);color:var(--text);cursor:pointer;transition:.15s;min-height:54px}
+button.btn:active{transform:scale(.96)}
+button.btn.primary{background:linear-gradient(135deg,var(--x),#7209b7);border:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,.2);padding:5px;border-radius:16px}
+.seg.three{grid-template-columns:repeat(3,1fr)}
+.seg button{font:inherit;font-weight:700;font-size:15px;padding:12px 6px;border-radius:12px;border:0;background:transparent;color:var(--muted);cursor:pointer;min-height:46px;transition:.2s}
+.seg button.on{background:linear-gradient(135deg,var(--x),#7209b7);color:#fff;box-shadow:0 4px 14px rgba(114,9,183,.4)}
+.modes{display:flex;flex-direction:column;gap:10px}
+#diffBox{display:none}
+.draws{text-align:center;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="board-wrap"><div class="board" id="board" role="grid" aria-label="Игровое поле"></div></div>
+  <section class="panel">
+    <div class="players">
+      <div class="player px card" id="pX"><div class="mark">✕</div><input id="nX" value="Игрок 1" maxlength="12" aria-label="Имя игрока X"><div class="score" id="sX">0</div></div>
+      <div class="player po card" id="pO"><div class="mark">◯</div><input id="nO" value="Игрок 2" maxlength="12" aria-label="Имя игрока O"><div class="score" id="sO">0</div></div>
+    </div>
+    <div class="card modes">
+      <div class="seg" id="modeSeg"><button data-m="pvp">👥 Вдвоём</button><button data-m="bot">🤖 Против ИИ</button></div>
+      <div class="seg three" id="diffBox"><button data-d="easy">Лёгкий</button><button data-d="medium">Средний</button><button data-d="hard">Невозможный</button></div>
+    </div>
+    <div class="card status" id="status"></div>
+    <div class="draws">Ничьих: <b id="sD">0</b></div>
+    <div class="btns">
+      <button class="btn primary" id="next">Новый раунд</button>
+      <button class="btn" id="reset">Сбросить счёт</button>
+    </div>
+  </section>
+</main>
+<script>
+(()=>{
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const SVG={X:'<svg viewBox="0 0 100 100"><path pathLength="1" d="M20 20L80 80"/><path pathLength="1" d="M80 20L20 80"/></svg>',
+O:'<svg viewBox="0 0 100 100"><circle pathLength="1" cx="50" cy="50" r="30"/></svg>'};
+const $=id=>document.getElementById(id);
+const boardEl=$('board'),statusEl=$('status');
+let st=JSON.parse(localStorage.getItem('ttt')||'null')||{X:0,O:0,D:0,nX:'Игрок 1',nO:'Игрок 2',starter:'X',mode:'pvp',diff:'medium'};
+let board,turn,over,thinking=false,timer=null;
+const name=p=>($('n'+p).value.trim()||(p==='X'?'Игрок 1':(st.mode==='bot'?'Бот':'Игрок 2')));
+const save=()=>{st.nX=$('nX').value;st.nO=$('nO').value;localStorage.setItem('ttt',JSON.stringify(st))};
+const cells=[];
+for(let i=0;i<9;i++){const b=document.createElement('button');b.className='cell';b.setAttribute('role','gridcell');b.setAttribute('aria-label','Клетка '+(i+1));b.addEventListener('click',()=>{if(thinking||(st.mode==='bot'&&turn==='O'))return;move(i)});boardEl.appendChild(b);cells.push(b)}
+function render(){
+ $('sX').textContent=st.X;$('sO').textContent=st.O;$('sD').textContent=st.D;
+ $('pX').classList.toggle('active',!over&&turn==='X');$('pO').classList.toggle('active',!over&&turn==='O');
+}
+function setStatus(t,s){statusEl.innerHTML=t+(s?'<small>'+s+'</small>':'')}
+function newRound(){
+ clearTimeout(timer);thinking=false;
+ board=Array(9).fill(null);over=false;turn=st.starter;st.starter=st.starter==='X'?'O':'X';
+ cells.forEach(c=>{c.className='cell';c.innerHTML='';c.disabled=false});
+ setStatus('Ходит: '+name(turn),turn==='X'?'✕':'◯');render();save();botTurn();
+}
+function move(i){
+ if(over||board[i])return;
+ board[i]=turn;const c=cells[i];c.classList.add('filled',turn.toLowerCase());c.innerHTML=SVG[turn];
+ if(navigator.vibrate)navigator.vibrate(15);
+ const w=LINES.find(l=>l.every(k=>board[k]===turn));
+ if(w){over=true;st[turn]++;w.forEach(k=>cells[k].classList.add('win'));cells.forEach(x=>x.disabled=true);
+  setStatus('🏆 Победил '+name(turn)+'!','Жми «Новый раунд»');if(navigator.vibrate)navigator.vibrate([40,40,80])}
+ else if(board.every(Boolean)){over=true;st.D++;setStatus('🤝 Ничья','Бывает, го ещё раз')}
+ else{turn=turn==='X'?'O':'X';setStatus('Ходит: '+name(turn),turn==='X'?'✕':'◯')}
+ render();save();botTurn();
+}
+
+const winner=(b,p)=>LINES.some(l=>l.every(k=>b[k]===p));
+const empties=b=>b.map((v,i)=>v?null:i).filter(v=>v!==null);
+function minimax(b,p,depth){
+ if(winner(b,'O'))return 10-depth;if(winner(b,'X'))return depth-10;
+ const e=empties(b);if(!e.length)return 0;
+ let best=p==='O'?-99:99;
+ for(const i of e){b[i]=p;const v=minimax(b,p==='O'?'X':'O',depth+1);b[i]=null;best=p==='O'?Math.max(best,v):Math.min(best,v)}
+ return best;
+}
+function findFinish(p){return empties(board).find(i=>{board[i]=p;const w=winner(board,p);board[i]=null;return w})}
+function pickMove(){
+ const e=empties(board),rnd=()=>e[Math.floor(Math.random()*e.length)];
+ if(st.diff==='easy')return Math.random()<.8?rnd():(findFinish('O')??rnd());
+ if(st.diff==='medium'){const m=findFinish('O');if(m!==undefined)return m;const bl=findFinish('X');if(bl!==undefined&&Math.random()<.85)return bl;
+  if(!board[4]&&Math.random()<.5)return 4;return rnd()}
+ let best=-99,mv=[];
+ for(const i of e){board[i]='O';const v=minimax(board,'X',1);board[i]=null;if(v>best){best=v;mv=[i]}else if(v===best)mv.push(i)}
+ return mv[Math.floor(Math.random()*mv.length)];
+}
+function botTurn(){
+ if(st.mode!=='bot'||over||turn!=='O')return;
+ thinking=true;setStatus('🤖 '+name('O')+' думает…','');
+ timer=setTimeout(()=>{thinking=false;if(!over&&turn==='O')move(pickMove())},450+Math.random()*450);
+}
+function applyMode(){
+ document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.mode));
+ document.querySelectorAll('#diffBox button').forEach(b=>b.classList.toggle('on',b.dataset.d===st.diff));
+ $('diffBox').style.display=st.mode==='bot'?'grid':'none';
+ const o=$('nO');
+ if(st.mode==='bot'&&(o.value==='Игрок 2'||!o.value))o.value='Бот';
+ if(st.mode==='pvp'&&o.value==='Бот')o.value='Игрок 2';
+ o.disabled=st.mode==='bot';
+}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{st.mode=b.dataset.m;st.X=st.O=st.D=0;st.starter='X';applyMode();newRound()});
+document.querySelectorAll('#diffBox button').forEach(b=>b.onclick=()=>{st.diff=b.dataset.d;st.X=st.O=st.D=0;st.starter='X';applyMode();newRound()});
+$('next').onclick=newRound;
+$('reset').onclick=()=>{if(confirm('Сбросить счёт?')){st.X=st.O=st.D=0;st.starter='X';newRound()}};
+['nX','nO'].forEach(id=>$(id).addEventListener('input',()=>{save();if(!over)setStatus('Ходит: '+name(turn),turn==='X'?'✕':'◯')}));
+$('nX').value=st.nX;$('nO').value=st.nO;
+applyMode();newRound();
+})();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
